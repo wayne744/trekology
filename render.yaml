@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: trek-z-funnel-dashboard
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python3 dashboard.py
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: DASHBOARD_PASSWORD
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: KLAVIYO_API_KEY
+        sync: false
+      - key: KLAVIYO_REVISION
+        value: 2024-10-15
+      - key: KLAVIYO_PUBLIC_KEY
+        sync: false
+      - key: KLAVIYO_LIST_ID
+        sync: false
+      - key: KLAVIYO_CONVERSION_METRIC_ID
+        sync: false
+      - key: KLAVIYO_SUBSCRIBE_METRIC_ID
+        sync: false
+      - key: KLAVIYO_AMAZON_SEGMENT_ID
+        sync: false
+      - key: SHOPIFY_STORE
+        sync: false
+      - key: SHOPIFY_ACCESS_TOKEN
+        sync: false
+      - key: SHOPIFY_API_VERSION
+        value: 2024-10
+      - key: OFFER_DISCOUNT_CODE
+        sync: false
+      - key: ASIN
+        sync: false
+    # Persistence (paid tier only). To keep saved state (inserts, images,
+    # list-growth chart, test history) forever, switch plan to "starter",
+    # uncomment the disk block and the DATA_DIR var below, then redeploy.
+    #   - key: DATA_DIR
+    #     value: /var/data
+    # disk:
+    #   name: trek-z-data
+    #   mountPath: /var/data
+    #   sizeGB: 1

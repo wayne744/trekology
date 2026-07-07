@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trek-Z Funnel Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent: #E57A44;
+    --bg: #17140f; --panel: #211c16; --card: #2a231b; --line: #3a3128;
+    --text: rgba(240,236,227,1); --text-60: rgba(240,236,227,.95); --text-30: rgba(240,236,227,.72);
+    --good: #4f9d69; --bad: #d76a5a; --warn: #d9a441;
+    --sidebar: 248px;
+  }
+  [data-theme="light"] {
+    --bg: #F2EDE3; --panel: #fff; --card: #fff; --line: #e6dbca;
+    --text: #4a3529; --text-60: #6b5245; --text-30: #8c7768;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Poppins, sans-serif; background: var(--bg); color: var(--text);
+    display: flex; min-height: 100vh; font-size: 14px; }
+  a { color: inherit; }
+
+  /* Sidebar */
+  .sidebar { width: var(--sidebar); background: var(--panel); border-right: 1px solid var(--line);
+    position: fixed; top: 0; bottom: 0; left: 0; display: flex; flex-direction: column;
+    padding: 20px 14px; overflow-y: auto; }
+  .logo { height: 34px; margin: 4px 8px 22px; object-fit: contain; }
+  .nav-group { margin-bottom: 18px; }
+  .nav-title { font-size: 11px; text-transform: uppercase; letter-spacing: .08em;
+    color: var(--text-30); margin: 0 10px 8px; font-weight: 600; }
+  .nav-item { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 9px;
+    cursor: pointer; font-weight: 500; font-size: 13.5px; color: var(--text-60); }
+  .nav-item:hover { background: var(--card); }
+  .nav-item.active { background: var(--accent); color: #fff; font-weight: 600; }
+  .nav-item .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .5; }
+  .ql a { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px;
+    border-radius: 8px; text-decoration: none; color: var(--text-60); font-size: 13px; }
+  .ql a:hover { background: var(--card); }
+  .ql .del { opacity: 0; color: var(--bad); font-weight: 700; }
+  .ql a:hover .del { opacity: .8; }
+  .addbtn { background: none; border: 1px dashed var(--line); color: var(--text-30);
+    border-radius: 8px; padding: 6px; width: 100%; cursor: pointer; font-family: inherit; font-size: 12px; }
+  .collapse-head { display: flex; justify-content: space-between; cursor: pointer; }
+  .sidebar-foot { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--line);
+    display: flex; gap: 8px; }
+  .sidebar-foot button { flex: 1; background: var(--card); border: 1px solid var(--line);
+    color: var(--text-60); border-radius: 8px; padding: 8px; cursor: pointer; font-family: inherit; font-size: 12px; }
+
+  /* Main */
+  .main { margin-left: var(--sidebar); flex: 1; padding: 0 0 60px; }
+  .topbar { position: sticky; top: 0; z-index: 5; background: var(--bg);
+    border-bottom: 1px solid var(--line); padding: 16px 32px; display: flex; align-items: center;
+    justify-content: space-between; gap: 16px; }
+  .topbar h1 { font-size: 20px; font-weight: 800; margin: 0; }
+  .topbar .controls { display: flex; align-items: center; gap: 10px; }
+  select, .btn { font-family: inherit; font-size: 13px; padding: 8px 12px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; }
+  .btn.accent { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  .live { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-30); }
+  .live .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--good);
+    animation: pulse 1.6s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
+
+  .view { padding: 28px 32px; max-width: 1180px; }
+  .view.hidden { display: none; }
+  .muted { color: var(--text-30); }
+  .banner { background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--warn);
+    padding: 12px 16px; border-radius: 10px; font-size: 13px; margin-bottom: 20px; }
+
+  /* Funnel */
+  #funnel-wrap { max-width: 840px; margin: 0 auto; }
+  .funnel-filter { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
+  .units-row { display: flex; gap: 10px; align-items: center; margin-bottom: 18px; flex-wrap: wrap;
+    font-size: 13px; }
+  .units-row input { width: 110px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--text); font-family: inherit; }
+  .scanrate { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px 16px; margin-bottom: 18px; font-size: 13px; }
+
+  /* cards */
+  .cards { columns: 2; column-gap: 18px; }
+  @media (max-width: 900px) { .cards { columns: 1; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 16px 18px; margin: 0 0 18px; break-inside: avoid; }
+  .card h3 { margin: 0 0 6px; font-size: 15px; }
+  .chip { display: inline-block; font-size: 11px; padding: 3px 9px; border-radius: 20px;
+    font-weight: 600; margin-bottom: 8px; }
+  .chip.p1 { background: rgba(215,106,90,.18); color: var(--bad); }
+  .chip.p3 { background: rgba(217,164,65,.18); color: var(--warn); }
+  .chip.p4 { background: rgba(79,157,105,.18); color: var(--good); }
+  .chip.gray { background: var(--line); color: var(--text-30); }
+  .verdict { font-size: 13px; color: var(--text-60); line-height: 1.5; }
+  .cardbtns { margin-top: 12px; display: flex; gap: 8px; }
+  .cardbtns button { font-size: 12px; padding: 7px 12px; border-radius: 8px; cursor: pointer;
+    font-family: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--text-30); font-weight: 600; font-size: 12px; }
+  .variant-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px;
+    border-bottom: 1px solid var(--line); }
+  .variant-row .lead { color: var(--accent); font-weight: 700; }
+  .ins-card { display: flex; gap: 14px; align-items: flex-start; }
+  .ins-card img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+  .noimg { width: 64px; height: 64px; border-radius: 8px; border: 1px dashed var(--line);
+    display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--text-30); text-align: center; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: var(--accent); color: #fff; padding: 10px 20px; border-radius: 24px; font-size: 13px;
+    opacity: 0; transition: opacity .2s; pointer-events: none; font-weight: 600; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="sidebar">
+  <img id="logo" class="logo" src="assets/logo-white.png" alt="Trekology">
+  <div class="nav-group">
+    <div class="nav-title">Dashboard</div>
+    <div id="nav"></div>
+  </div>
+  <div class="nav-group">
+    <div class="nav-title">Quick links</div>
+    <div id="quicklinks" class="ql"></div>
+    <button class="addbtn" onclick="addQuickLink()">+ Add link</button>
+  </div>
+  <div class="nav-group">
+    <div class="nav-title collapse-head" onclick="toggleFunnelPages()"><span>Funnel pages</span><span id="fp-caret">▸</span></div>
+    <div id="funnelpages" class="ql" style="display:none"></div>
+  </div>
+  <div class="sidebar-foot">
+    <button onclick="toggleTheme()" id="theme-btn">Light</button>
+    <button onclick="location.href='/logout'">Log out</button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="topbar">
+    <h1 id="view-title">Funnel</h1>
+    <div class="controls">
+      <select id="product-switcher" style="display:none" onchange="onProduct()"></select>
+      <div class="live"><span class="pulse" id="pulse"></span><span id="updated">loading...</span></div>
+      <select id="refresh-rate" onchange="setRefresh()">
+        <option value="0">Off</option><option value="15">15s</option>
+        <option value="30" selected>30s</option><option value="60">60s</option>
+      </select>
+      <button class="btn accent" onclick="refresh()">Refresh</button>
+    </div>
+  </div>
+
+  <div id="view-funnel" class="view"></div>
+  <div id="view-inserts" class="view hidden"></div>
+  <div id="view-decisions" class="view hidden"></div>
+  <div id="view-emails" class="view hidden"></div>
+  <div id="view-overtime" class="view hidden"></div>
+  <div id="view-amazon" class="view hidden"></div>
+  <div id="view-history" class="view hidden"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+var NAV = [["funnel","Funnel"],["inserts","Inserts"],["decisions","Decisions"],
+  ["emails","Emails"],["overtime","Over Time"],["amazon","Amazon List"],["history","Test History"]];
+var state = { data: null, product: null, content: null, view: "funnel", timer: null };
+
+function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;")
+  .replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+function toast(m){ var t=document.getElementById("toast"); t.textContent=m; t.classList.add("show");
+  setTimeout(function(){t.classList.remove("show");},1800); }
+
+// ---- theme ----
+function applyTheme(t){ document.documentElement.setAttribute("data-theme",t);
+  localStorage.setItem("theme",t);
+  document.getElementById("theme-btn").textContent = t==="dark"?"Light":"Dark";
+  document.getElementById("logo").src = t==="dark"?"assets/logo-white.png":"assets/logo.png";
+  if(state.data) render(); }
+function toggleTheme(){ applyTheme(document.documentElement.getAttribute("data-theme")==="dark"?"light":"dark"); }
+applyTheme(localStorage.getItem("theme")||"dark");
+
+// ---- nav ----
+function buildNav(){ var h=""; NAV.forEach(function(n){
+  h += '<div class="nav-item'+(n[0]===state.view?' active':'')+'" onclick="go(\''+n[0]+'\')"><span class="dot"></span>'+n[1]+'</div>'; });
+  document.getElementById("nav").innerHTML=h; }
+function go(v){ state.view=v; NAV.forEach(function(n){
+    document.getElementById("view-"+n[0]).classList.toggle("hidden", n[0]!==v); });
+  document.getElementById("view-title").textContent = (NAV.find(function(n){return n[0]===v;})||["",""])[1];
+  localStorage.setItem("view",v); buildNav(); }
+function toggleFunnelPages(){ var el=document.getElementById("funnelpages");
+  var open=el.style.display!=="none"; el.style.display=open?"none":"block";
+  document.getElementById("fp-caret").textContent=open?"▸":"▾"; }
+
+// ---- data ----
+function fetchData(){
+  var q="/data.json"; var p=[];
+  if(state.product) p.push("product="+encodeURIComponent(state.product));
+  if(state.content) p.push("content="+encodeURIComponent(state.content));
+  if(p.length) q+="?"+p.join("&");
+  return fetch(q).then(function(r){ if(r.status===401){ location.href="/login"; return null; } return r.json(); });
+}
+function refresh(){ fetchData().then(function(d){ if(!d) return; state.data=d; render();
+  document.getElementById("updated").textContent="updated just now"; markTime(); }); }
+var lastFetch=Date.now();
+function markTime(){ lastFetch=Date.now(); }
+setInterval(function(){ if(!state.data) return;
+  var s=Math.round((Date.now()-lastFetch)/1000);
+  document.getElementById("updated").textContent="updated "+s+"s ago"; },1000);
+
+function setRefresh(){ if(state.timer) clearInterval(state.timer);
+  var sec=parseInt(document.getElementById("refresh-rate").value,10);
+  document.getElementById("pulse").style.display = sec? "block":"none";
+  if(sec) state.timer=setInterval(function(){ if(!typing) refresh(); }, sec*1000); }
+var typing=false;
+
+function onProduct(){ state.product=document.getElementById("product-switcher").value||null;
+  state.content=null; refresh(); }
+
+// ---- render ----
+function cssv(n,f){ var v=getComputedStyle(document.documentElement).getPropertyValue(n).trim(); return v||f; }
+
+function render(){
+  var d=state.data; if(!d) return;
+  // product switcher
+  var ps=document.getElementById("product-switcher");
+  if(d.products && d.products.length>1){ ps.style.display="";
+    ps.innerHTML='<option value="">All products</option>'+d.products.map(function(p){
+      return '<option value="'+esc(p.slug)+'"'+(p.slug===state.product?' selected':'')+'>'+esc(p.label)+'</option>'; }).join(""); }
+  else ps.style.display="none";
+  renderQuickLinks(d); renderFunnel(d); renderInserts(d); renderDecisions(d);
+  renderEmails(d); renderOverTime(d); renderAmazon(d); renderHistory(d);
+}
+
+function srcBanner(d){
+  var b=[];
+  if(!d.sources.klaviyo.connected) b.push("Klaviyo not connected yet ("+esc(d.sources.klaviyo.error)+"), opt-ins/email/audience will read empty.");
+  if(!d.sources.shopify.connected) b.push("Shopify not connected yet ("+esc(d.sources.shopify.error)+"), scans/visits/purchases will read empty.");
+  return b.length? '<div class="banner">'+b.join("<br>")+'</div>':'';
+}
+
+// ---- Funnel ----
+function renderFunnel(d){
+  var f=d.funnel, el=document.getElementById("view-funnel");
+  var opts='<option value="">All inserts (combined)</option>'+ (d.insert_variants_panel||[]).map(function(v){
+    return '<option value="'+esc(v.id)+'"'+(v.id===state.content?' selected':'')+'>'+esc(v.name)+' ('+esc(v.id)+')</option>'; }).join("");
+  var h = srcBanner(d);
+  h += '<div class="funnel-filter"><label class="muted">Show funnel for:</label>'+
+       '<select onchange="state.content=this.value||null;refresh();">'+opts+'</select></div>';
+  if(f.visits_estimated) h+='<div class="muted" style="margin:-8px 0 16px;font-size:12px;">Page visits for a single insert are estimated proportionally (page views are not split by insert).</div>';
+
+  // units + category (hidden when a single insert is selected)
+  if(!f.scan_rate_hidden_by_insert){
+    var cats=(f.scan_benchmarks_list||[]).map(function(c){
+      return '<option value="'+esc(c.slug)+'"'+(c.slug===f.product_category?' selected':'')+'>'+esc(c.label)+'</option>'; }).join("");
+    h += '<div class="units-row"><span class="muted">Optional scan rate:</span>'+
+      '<input id="units" type="number" placeholder="Units sold" value="'+(f.units_sold||"")+'" '+
+      'onfocus="typing=true" onblur="typing=false">'+
+      '<select id="cat"><option value="">Category...</option>'+cats+'</select>'+
+      '<button class="btn" onclick="saveUnits()">Save</button></div>';
+    if(f.scan_rate){ var sr=f.scan_rate, bm=sr.benchmark;
+      var col = bm? (sr.rate>=bm.low?"var(--good)":"var(--bad)"):"var(--text-60)";
+      h += '<div class="scanrate"><b>Program scan rate: <span style="color:'+col+'">'+sr.rate+'%</span></b> '+
+        (bm? '(benchmark '+bm.low+' to '+bm.high+'% for '+esc(bm.label)+')':'')+
+        ' &nbsp; <span class="muted">Directional only, blended FBA inventory makes this approximate.</span></div>'; }
+  } else {
+    h += '<div class="scanrate muted">Scan rate is program-level only. Switch to "All inserts" to see it, per-insert units are unknowable.</div>';
+  }
+
+  h += '<div id="funnel-wrap">'+funnelSVG(f)+'</div>';
+  h += testingPanel(d);
+  el.innerHTML=h;
+}
+
+function fmt(n){ return n==null? "no data" : (typeof n==="number"? n.toLocaleString() : n); }
+
+function funnelSVG(f){
+  var stages=f.stages, n=stages.length;
+  var W=760, gap=22, H=n*54 + (n-1)*gap + 30;
+  var rowH=Math.min(54, Math.floor((H-30-gap*(n-1))/n));
+  var counts=stages.map(function(s){ return (typeof s.count==="number"&&s.count>0)?s.count:0; });
+  var maxc=Math.max.apply(null, counts.concat([1]));
+  var minW=170;
+  var svg='<svg viewBox="0 0 '+W+' '+H+'" width="100%" xmlns="http://www.w3.org/2000/svg" style="color:'+cssv('--text','#eee')+'">';
+  var y=6;
+  var weakestKey=f.weakest? f.weakest.key:null;
+  for(var i=0;i<n;i++){
+    var s=stages[i], c=counts[i];
+    var bw = c>0? (minW + (W-minW-20)*(c/maxc)) : (W*0.42);
+    var x=(W-bw)/2;
+    var empty = !(typeof s.count==="number" && s.count>0);
+    var fill = empty? "none" : (s.key===weakestKey? "var(--bad)":"var(--accent)");
+    var op = empty? "" : (s.key===weakestKey? "1":"0.88");
+    svg += '<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+rowH+'" rx="8" '+
+      (empty? 'fill="none" stroke="currentColor" stroke-dasharray="4 4" style="opacity:.35"':'fill="'+fill+'" style="opacity:'+op+'"')+'/>';
+    svg += '<text x="'+W/2+'" y="'+(y+rowH/2-2)+'" text-anchor="middle" fill="'+(empty?'currentColor':'#fff')+'" '+
+      'style="font:600 13px Poppins'+(empty?';opacity:.5':'')+'">'+esc(s.label)+'</text>';
+    svg += '<text x="'+W/2+'" y="'+(y+rowH/2+14)+'" text-anchor="middle" fill="'+(empty?'currentColor':'#fff')+'" '+
+      'style="font:700 13px Poppins'+(empty?';opacity:.5':'')+'">'+(s.estimate&&s.count!=null?"~":"")+fmt(s.count)+'</text>';
+    if(s.key===weakestKey){
+      svg += '<text x="'+(x+bw+8)+'" y="'+(y+rowH/2+4)+'" fill="var(--bad)" style="font:700 11px Poppins">Biggest opportunity</text>'; }
+    // conversion between this and previous
+    if(i>0 && s.conv!=null){
+      var b=s.bench||[0,0]; var ok=s.conv>=b[0];
+      var cy=y-gap/2+4;
+      svg += '<text x="'+W/2+'" y="'+cy+'" text-anchor="middle" fill="'+(ok?"var(--good)":"var(--bad)")+'" '+
+        'style="font:700 12px Poppins">'+s.conv+'%'+(s.denom?' of '+esc(s.denom):'')+
+        ' <tspan fill="currentColor" style="opacity:.6;font-weight:400">('+b[0]+' to '+b[1]+'%)</tspan></text>'; }
+    y += rowH+gap;
+  }
+  svg+='</svg>';
+  return svg;
+}
+
+function testingPanel(d){
+  var h='<h2 style="margin:28px 0 12px;font-size:16px">What you are testing</h2><div class="cards">';
+  // inserts
+  h+='<div class="card"><h3>Inserts</h3>';
+  (d.insert_variants_panel||[]).forEach(function(v){
+    var lead = d.insert_ab && d.insert_ab.leader===v.id;
+    h+='<div class="variant-row"><span class="'+(lead?'lead':'')+'">'+esc(v.name)+'</span>'+
+       '<span>'+(v.optin_rate!=null? v.optin_rate+'% opt-in':'no data')+' <span class="muted">'+fmt(v.scans)+' scans</span></span></div>'; });
+  if(d.insert_ab && d.insert_ab.p!=null) h+='<div class="muted" style="margin-top:8px;font-size:12px">z-test p='+d.insert_ab.p+', '+(d.insert_ab.significant?'significant':'not significant yet')+'</div>';
+  h+='</div>';
+  // landing/offer pages
+  h+='<div class="card"><h3>Landing &amp; offer pages</h3>'+
+     '<div class="variant-row"><span>Video landing</span><a href="trekology-video.html" target="_blank">Open page</a></div>'+
+     '<div class="variant-row"><span>Download landing</span><a href="trekology-download.html" target="_blank">Open page</a></div>'+
+     '<div class="variant-row"><span>Offer page</span><a href="trekology-offer.html" target="_blank">Open page</a></div>'+
+     '<div class="muted" style="margin-top:8px;font-size:12px">Per-page conversion needs per-page variant tags.</div></div>';
+  // emails
+  h+='<div class="card"><h3>Emails</h3>';
+  (d.email_tests||[]).forEach(function(t){
+    h+='<div class="variant-row"><span>'+esc(t.label)+'</span><span>'+(t.winner?('winner: '+esc(t.winner)):esc(t.status||'')).slice(0,40)+'</span></div>'; });
+  h+='</div></div>';
+  return h;
+}
+
+// ---- Inserts ----
+function renderInserts(d){
+  var el=document.getElementById("view-inserts");
+  var h='<button class="btn accent" onclick="addProduct()">+ Add product</button>';
+  (d.inserts_admin||[]).forEach(function(g){
+    h+='<h2 style="margin:24px 0 12px;font-size:16px">'+esc(g.label)+
+       ' <button class="btn" style="font-size:12px" onclick="addInsert(\''+esc(g.product)+'\')">+ Add insert</button></h2><div class="cards">';
+    g.inserts.forEach(function(i){
+      var img = i.image? '<img src="'+esc(i.image)+'">':'<div class="noimg">No image yet</div>';
+      h+='<div class="card"><div class="ins-card">'+img+'<div style="flex:1">'+
+         '<h3>'+esc(i.name)+' <span class="muted" style="font-weight:400">'+esc(i.id)+'</span></h3>'+
+         '<div class="muted" style="font-size:12px">'+esc(i.metric)+'</div>'+
+         (i.note?'<div style="font-size:12px;margin-top:4px">'+esc(i.note)+'</div>':'')+
+         '<div class="cardbtns"><button onclick="uploadInsert(\''+esc(g.product)+'\',\''+esc(i.id)+'\')">Upload/Replace</button>'+
+         '<button onclick="renameInsert(\''+esc(g.product)+'\',\''+esc(i.id)+'\',\''+esc(i.name)+'\')">Rename</button>'+
+         '<button onclick="deleteInsert(\''+esc(g.product)+'\',\''+esc(i.id)+'\')">Delete</button></div>'+
+         '</div></div></div>'; });
+    h+='</div>'; });
+  el.innerHTML=h;
+}
+
+// ---- Decisions ----
+function renderDecisions(d){
+  var el=document.getElementById("view-decisions");
+  var h='<div class="banner">'+esc(d.significance_note)+'</div><div class="cards">';
+  (d.decisions||[]).forEach(function(c){
+    var pc = c.priority<=2?"p1":(c.priority===3?"p3":(c.priority===4?"p4":"gray"));
+    h+='<div class="card"><span class="chip '+pc+'">Priority '+c.priority+'</span>'+
+       '<h3>'+esc(c.title)+'</h3><div class="verdict">'+esc(c.verdict)+'</div><div class="cardbtns">';
+    if(c.prompt) h+='<button data-prompt="'+esc(c.prompt)+'">Copy prompt for Claude</button>';
+    if(c.archivable) h+='<button data-archive=\''+esc(JSON.stringify({layer:c.layer,kpi:c.kpi,winner:(c.title||"")}))+'\'>Archive</button>';
+    h+='</div></div>'; });
+  h+='</div>';
+  el.innerHTML=h;
+}
+document.getElementById("view-decisions").addEventListener("click",function(e){
+  var b=e.target.closest("button"); if(!b) return;
+  if(b.dataset.prompt){ navigator.clipboard.writeText(b.dataset.prompt).then(function(){toast("Copied, paste into Claude");}); }
+  if(b.dataset.archive){ var a=JSON.parse(b.dataset.archive);
+    a.product=state.product; a.note="";
+    fetch("/archive-test",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(a)})
+      .then(function(){toast("Archived to Test History");refresh();}); }
+});
+
+// ---- Emails ----
+function renderEmails(d){
+  var el=document.getElementById("view-emails");
+  var h='<div class="cards">';
+  (d.emails||[]).forEach(function(e){
+    h+='<div class="card"><h3>'+esc(e.name)+'</h3>'+
+       '<div class="verdict">Open: '+(e.open_rate==null?"no data":e.open_rate+"%")+' <span class="muted">('+e.open_bench[0]+' to '+e.open_bench[1]+'%)</span><br>'+
+       'CTR: '+(e.ctr==null?"no data":e.ctr+"%")+' <span class="muted">('+e.ctr_bench[0]+' to '+e.ctr_bench[1]+'%)</span></div>'+
+       '<div class="chip '+(e.status==="healthy"?"p4":(e.status.indexOf("below")>=0?"p3":"gray"))+'" style="margin-top:8px">'+esc(e.status)+'</div></div>'; });
+  h+='</div>';
+  el.innerHTML=h;
+}
+
+// ---- Over Time ----
+function lineChart(series, label, color){
+  if(!series||series.length<2) return '<div class="card"><h3>'+esc(label)+'</h3><p class="muted">Fills in over the next few days.</p></div>';
+  var W=760,H=200,pad=30; var vals=series.map(function(s){return s.value||0;});
+  var max=Math.max.apply(null,vals.concat([1])), min=0;
+  var pts=series.map(function(s,i){ var x=pad+(W-2*pad)*i/(series.length-1);
+    var yv=H-pad-(H-2*pad)*((s.value||0)-min)/(max-min||1); return x+","+yv; }).join(" ");
+  var txt=cssv('--text','#eee');
+  return '<div class="card"><h3>'+esc(label)+'</h3><svg viewBox="0 0 '+W+' '+H+'" width="100%" style="color:'+txt+'">'+
+    '<polyline points="'+pts+'" fill="none" stroke="'+color+'" stroke-width="2.5"/>'+
+    '<text x="'+pad+'" y="14" fill="currentColor" style="opacity:.6;font:400 11px Poppins">'+esc(series[0].date)+'</text>'+
+    '<text x="'+(W-pad)+'" y="14" text-anchor="end" fill="currentColor" style="opacity:.6;font:400 11px Poppins">'+esc(series[series.length-1].date)+'</text>'+
+    '<text x="'+pad+'" y="'+(pad-4)+'" fill="currentColor" style="opacity:.6;font:600 11px Poppins">max '+max+'</text></svg></div>';
+}
+function renderOverTime(d){
+  var el=document.getElementById("view-overtime");
+  var h='<button class="btn" onclick="addMarker()">+ Mark new insert launch</button>';
+  if(d.signal) h+='<div class="scanrate" style="margin-top:14px">Latest marker: <b>'+esc(d.signal.label)+'</b> ('+esc(d.signal.date)+')'+
+    (d.signal.delta_pct!=null? '. Since then: '+d.signal.delta_pct+'% scans/day':'')+'</div>';
+  h+='<div class="cards" style="margin-top:16px">';
+  h+=lineChart(d.daily_optins||[], "Opt-ins per day", "var(--accent)");
+  h+=lineChart(d.growth_series||[], "Amazon list growth", cssv('--good','#4f9d69'));
+  h+='</div>';
+  el.innerHTML=h;
+}
+
+// ---- Amazon ----
+function renderAmazon(d){
+  var el=document.getElementById("view-amazon");
+  var c=d.amazon.count;
+  var h='<div class="card" style="max-width:420px"><h3>Amazon audience</h3>';
+  if(!d.amazon.segment_set) h+='<p class="muted">No <code>source = Amazon</code> segment configured. Create one in Klaviyo and add its id to <code>KLAVIYO_AMAZON_SEGMENT_ID</code> in .env.</p>';
+  else h+='<div style="font-size:34px;font-weight:800;color:var(--accent)">'+(c==null?"no data":c.toLocaleString())+'</div><p class="muted">subscribers tagged source = Amazon</p>';
+  h+='<div class="cardbtns"><button onclick="backfill()">Backfill existing list</button></div></div>';
+  el.innerHTML=h;
+}
+function backfill(){ fetch("/backfill-tags",{method:"POST",headers:{"content-type":"application/json"},body:"{}"})
+  .then(function(r){return r.json();}).then(function(r){ toast(r.message||"Done"); }); }
+
+// ---- Test History ----
+function renderHistory(d){
+  var el=document.getElementById("view-history");
+  var rows=(d.test_history||[]).map(function(t){
+    return '<tr><td>'+esc(t.date)+'</td><td>'+esc(t.layer)+'</td><td>'+esc(t.kpi)+'</td><td>'+esc(t.winner)+'</td><td>'+esc(t.note)+'</td></tr>'; }).join("");
+  el.innerHTML='<table><thead><tr><th>Date</th><th>Layer</th><th>Winning KPI</th><th>Winner</th><th>Note</th></tr></thead><tbody>'+
+    (rows||'<tr><td colspan="5" class="muted">No archived tests yet. Archive a decided A/B card from Decisions.</td></tr>')+'</tbody></table>';
+}
+
+// ---- quick links + funnel pages ----
+function renderQuickLinks(d){
+  var built=[["Store","https://trekology.com"],["Klaviyo","https://www.klaviyo.com"]];
+  if(d.review_link){ built.push(["Amazon listing","https://www.amazon.com/dp/"+(d.review_link.split("asin=")[1]||"")]);
+    built.push(["Write a review",d.review_link]); }
+  var h=built.map(function(l){ return '<a href="'+esc(l[1])+'" target="_blank">'+esc(l[0])+'</a>'; }).join("");
+  h+=(d.quick_links||[]).map(function(l){ return '<a href="'+esc(l.url)+'" target="_blank">'+esc(l.name)+
+    '<span class="del" onclick="event.preventDefault();delQuickLink(\''+esc(l.url)+'\')">×</span></a>'; }).join("");
+  document.getElementById("quicklinks").innerHTML=h;
+  var fp=["trekology-video.html","trekology-download.html","trekology-offer.html","trekology-welcome.html"];
+  document.getElementById("funnelpages").innerHTML=fp.map(function(f){
+    return '<a href="'+f+'" target="_blank">'+f.replace("trekology-","").replace(".html","")+'</a>'; }).join("");
+}
+
+// ---- actions ----
+function post(url,body,msg){ return fetch(url,{method:"POST",headers:{"content-type":"application/json"},
+  body:JSON.stringify(body)}).then(function(){ if(msg)toast(msg); refresh(); }); }
+function addQuickLink(){ var n=prompt("Link name?"); if(!n)return; var u=prompt("URL?"); if(!u)return;
+  post("/add-quicklink",{name:n,url:u},"Link added"); }
+function delQuickLink(u){ post("/delete-quicklink",{url:u},"Removed"); }
+function addProduct(){ var n=prompt("Product name?"); if(!n)return; post("/add-product",{label:n},"Product added"); }
+function addInsert(p){ var n=prompt("Insert friendly name?"); if(!n)return;
+  var id=prompt("utm_content / insert tag?","insert-c"); if(!id)return; post("/save-insert",{product:p,id:id,name:n},"Insert added"); }
+function renameInsert(p,id,cur){ var n=prompt("New name?",cur); if(!n)return; post("/save-insert",{product:p,id:id,name:n},"Renamed"); }
+function deleteInsert(p,id){ if(!confirm("Delete this insert?"))return; post("/delete-insert",{product:p,id:id},"Deleted"); }
+function addMarker(){ var l=prompt("Launch label?"); if(!l)return; post("/marker",{product:state.product,label:l},"Marker added"); }
+function saveUnits(){ var u=document.getElementById("units").value; var c=document.getElementById("cat").value;
+  var body={}; var pk=state.product?("_"+state.product):"";
+  body["units_sold"+pk]=u? Number(u):null; body["category"+pk]=c;
+  post("/manual",body,"Saved"); }
+function uploadInsert(p,id){ var inp=document.createElement("input"); inp.type="file";
+  inp.accept="image/*,application/pdf";
+  inp.onchange=function(){ var file=inp.files[0]; if(!file)return; var r=new FileReader();
+    r.onload=function(){ post("/upload-insert",{product:p,id:id,data:r.result},"Uploaded"); }; r.readAsDataURL(file); };
+  inp.click(); }
+
+// ---- boot ----
+buildNav(); go(localStorage.getItem("view")||"funnel"); setRefresh(); refresh();
+</script>
+</body>
+</html>

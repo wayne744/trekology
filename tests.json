@@ -1,0 +1,21 @@
+{
+  "email_tests": [
+    {
+      "label": "Welcome subject line",
+      "report": "campaign",
+      "kpi": "open_rate",
+      "product": "trek-z",
+      "a": {"id": "", "name": "You're in. Here's your guide"},
+      "b": {"id": "", "name": "Your guide plus a 2 minute trick"}
+    },
+    {
+      "label": "Review ask angle",
+      "report": "campaign",
+      "kpi": "ctr",
+      "product": "trek-z",
+      "a": {"id": "", "name": "Quick favor? (4A quick favor)"},
+      "b": {"id": "", "name": "Help the next hiker out (4B mission)"}
+    }
+  ],
+  "_note": "Fill each a.id / b.id with the Klaviyo campaign or flow-message id once the A/B tests are set up. Email 4 has three ready variants on disk (4A live, 4B, 4C) if you want a 3-way test. Review-ask email is named 'Trek-Z Review ask (Email 4)' so Day 5 can find it by the word 'review'."
+}

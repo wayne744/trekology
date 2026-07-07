@@ -1,0 +1,20 @@
+# Secrets: never commit
+.env
+*.db
+
+# Python
+__pycache__/
+*.pyc
+
+# Local dashboard state (safe to keep, but ignore by default so private numbers stay off git)
+# Comment these out if you want your history to travel with the repo.
+history.json
+test-history.json
+manual.json
+inserts.json
+markers.json
+labels.json
+users.json
+uploads/
+
+.DS_Store
