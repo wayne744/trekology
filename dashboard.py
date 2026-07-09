@@ -345,10 +345,11 @@ def fetch_campaign_values(ids, statistics):
 
 
 def fetch_flow_values(ids, statistics):
+    # flow_id only supports equals / contains-any (any() is rejected with a 400)
     body = {"data": {"type": "flow-values-report", "attributes": {
         "statistics": statistics,
         "timeframe": {"key": "last_30_days"},
-        "filter": 'any(flow_id,["%s"])' % '","'.join(ids),
+        "filter": 'contains-any(flow_id,["%s"])' % '","'.join(ids),
     }}}
     if KLAVIYO_CONVERSION_METRIC_ID:
         body["data"]["attributes"]["conversion_metric_id"] = KLAVIYO_CONVERSION_METRIC_ID
@@ -398,12 +399,19 @@ def fetch_email_tests():
             out.append(card)
             continue
         try:
-            fetcher = fetch_flow_values if t.get("report") == "flow" else fetch_campaign_values
-            results = fetcher([a_id, b_id], EMAIL_STATS)
+            report = t.get("report", "campaign")
+            if report == "flow_message":
+                # A/B inside one flow: pull the whole flow, split rows per flow message
+                results = fetch_flow_values([t.get("flow_id", "")], EMAIL_STATS)
+            elif report == "flow":
+                results = fetch_flow_values([a_id, b_id], EMAIL_STATS)
+            else:
+                results = fetch_campaign_values([a_id, b_id], EMAIL_STATS)
             by_id = {}
             for row in results:
                 gid = (row.get("groupings") or {})
-                key = gid.get("campaign_id") or gid.get("flow_id") or gid.get("send_channel") or ""
+                key = (gid.get("flow_message_id") or gid.get("campaign_id")
+                       or gid.get("flow_id") or gid.get("send_channel") or "")
                 by_id[key] = _kpis_from_stats(row.get("statistics", {}))
             va = by_id.get(a_id, {}); vb = by_id.get(b_id, {})
             kpi = card["kpi"]

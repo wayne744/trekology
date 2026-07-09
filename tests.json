@@ -1,21 +1,23 @@
 {
   "email_tests": [
     {
-      "label": "Welcome subject line",
-      "report": "campaign",
+      "label": "Review ask angle (Email 4)",
+      "report": "flow_message",
+      "flow_id": "X4tA2S",
+      "kpi": "ctr",
+      "product": "trek-z",
+      "a": {"id": "Yz8Eqd", "name": "We need your help (A, quick favor)"},
+      "b": {"id": "W9FJh7", "name": "Help the next hiker out (B, mission)"}
+    },
+    {
+      "label": "Welcome subject line (Email 1)",
+      "report": "flow_message",
+      "flow_id": "X4tA2S",
       "kpi": "open_rate",
       "product": "trek-z",
       "a": {"id": "", "name": "You're in. Here's your guide"},
       "b": {"id": "", "name": "Your guide plus a 2 minute trick"}
-    },
-    {
-      "label": "Review ask angle",
-      "report": "campaign",
-      "kpi": "ctr",
-      "product": "trek-z",
-      "a": {"id": "", "name": "Quick favor? (4A quick favor)"},
-      "b": {"id": "", "name": "Help the next hiker out (4B mission)"}
     }
   ],
-  "_note": "Fill each a.id / b.id with the Klaviyo campaign or flow-message id once the A/B tests are set up. Email 4 has three ready variants on disk (4A live, 4B, 4C) if you want a 3-way test. Review-ask email is named 'Trek-Z Review ask (Email 4)' so Day 5 can find it by the word 'review'."
+  "_note": "report=flow_message reads per-variation stats inside flow X4tA2S. The Email 4 A/B went live 2026-07-08 (50/50, winner metric = unique clicks). Ids are the flow MESSAGE ids of each variation (from the flow definition). The Email 1 subject test is not built in Klaviyo yet; create the A/B on Email 1 in the flow editor, then fill in the two variation message ids."
 }
