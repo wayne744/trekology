@@ -68,6 +68,16 @@ try:
 except Exception:
     KLAVIYO_AMAZON_SEGMENTS = {}
 
+try:
+    # Optional {insert_id: segment_id} map. When an insert's id is present here,
+    # its opt-in count comes from that saved segment's profile_count (exact, no
+    # page-size cap) instead of the $source profiles-filter fallback.
+    INSERT_SEGMENT_IDS = json.loads(os.getenv("INSERT_SEGMENT_IDS", "") or "{}")
+    if not isinstance(INSERT_SEGMENT_IDS, dict):
+        INSERT_SEGMENT_IDS = {}
+except Exception:
+    INSERT_SEGMENT_IDS = {}
+
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.getenv("DATA_DIR", "").strip() or APP_DIR
 UPLOADS_DIR = os.path.join(DATA_DIR, "uploads")
@@ -144,14 +154,18 @@ def default_inserts():
     # Seeded for Trek-Z: two inserts, each pointing at its own landing page.
     # Attribution here is by landing-page PATH (the QR URLs carry no utm_content),
     # so each insert id maps to the page path it drives.
+    # source_label = the exact Klaviyo profile properties["$source"] value the live
+    # opt-in form writes on submit (confirmed 2026-07-20 by a real signup on each
+    # page). No insert_variant property is written anywhere upstream; $source is
+    # the only field that actually distinguishes the two forms today.
     return {
         "products": [{"slug": "trek-z", "label": "Trek-Z Cork Poles"}],
         "inserts": {
             "trek-z": [
                 {"id": "insert-a", "name": "Video setup hook", "note": "QR to /trek-z-setup (video landing)",
-                 "image": "", "path": "/trek-z-setup"},
+                 "image": "", "path": "/trek-z-setup", "source_label": "Trek-Z setup video opt-in"},
                 {"id": "insert-b", "name": "Trail guide hook", "note": "QR to /trek-z-challenge (download landing)",
-                 "image": "", "path": "/trek-z-challenge"},
+                 "image": "", "path": "/trek-z-challenge", "source_label": "Trail Tips Guide opt-in"},
             ]
         },
         "quick_links": [],
@@ -288,21 +302,21 @@ def fetch_segment_count(segment_id):
         return None, str(e)
 
 
-def fetch_optins_by_variant(insert_id, product_slug):
-    """Count profiles tagged insert_variant == insert_id. Returns count or None."""
-    if not kl_ready():
-        return None, "no key"
-    try:
-        # profiles filtered by property; scoped to source=Amazon when present.
-        flt = 'equals(properties.insert_variant,"%s")' % insert_id
-        path = "/api/profiles/?filter=%s&page[size]=1&additional-fields[profile]=" % flt
-        r = klaviyo_get(path)
-        # Klaviyo does not return a total count on this endpoint cheaply; fall back
-        # to counting the returned page. For real volumes, a saved segment per
-        # variant is the reliable count (wire its id later). We surface what we can.
-        return len(r.get("data", [])), None
-    except Exception as e:
-        return None, str(e)
+def fetch_optins_by_variant(insert_id, source_label=None, segment_id=None):
+    """Count profiles that opted in through one insert's landing page.
+
+    Confirmed 2026-07-20: Klaviyo's Profiles API does not support filtering on
+    ANY custom property (not insert_variant, not $source, not anything else,
+    a live 400 spells out the full filterable-field allowlist and properties.*
+    is not on it). So the only correct, scalable source for this number is a
+    saved segment's profile_count (exact, no page-size cap), the same pattern
+    fetch_segment_count already uses for the Amazon audience count. Until a
+    segment exists for this insert, be honest that the number isn't available
+    rather than attempt a query that is guaranteed to fail.
+    """
+    if not segment_id:
+        return None, "no saved segment configured for this insert yet"
+    return fetch_segment_count(segment_id)
 
 
 def fetch_daily_optins(days=28):
@@ -542,7 +556,8 @@ def build_data(product=None, content=None):
     total_scans = 0
     for ins in prod_inserts:
         s = scans_for_path(ins.get("path"))
-        opt, _ = fetch_optins_by_variant(ins["id"], ins["product"])
+        opt, _ = fetch_optins_by_variant(ins["id"], ins.get("source_label"),
+                                         INSERT_SEGMENT_IDS.get(ins["id"]))
         insert_metrics.append({"id": ins["id"], "name": ins.get("name", ins["id"]),
                                "image": ins.get("image", ""), "note": ins.get("note", ""),
                                "path": ins.get("path", ""), "scans": s, "optins": opt})
