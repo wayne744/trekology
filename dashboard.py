@@ -291,13 +291,18 @@ def kl_ready():
     return bool(KLAVIYO_API_KEY)
 
 
-def fetch_segment_count(segment_id):
+def fetch_segment_count(segment_id, _retried=False):
     if not kl_ready() or not segment_id:
         return None, "no segment configured"
     try:
         path = "/api/segments/%s/?additional-fields[segment]=profile_count" % segment_id
         r = klaviyo_get(path)
         return r.get("data", {}).get("attributes", {}).get("profile_count"), None
+    except HTTPError as e:
+        if e.code == 429 and not _retried:
+            time.sleep(0.6)  # one quick retry past a transient burst-limit hit
+            return fetch_segment_count(segment_id, _retried=True)
+        return None, str(e)
     except Exception as e:
         return None, str(e)
 
