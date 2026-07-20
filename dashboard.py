@@ -476,34 +476,66 @@ def sh_ready():
 
 
 def fetch_shopify_sessions():
-    """Sessions grouped by landing_page path (scans + page visits, this seller's
-    inserts attribute by page path). Returns {path: count} or (None, error)."""
+    """Sessions grouped by landing page path, funnel pages only.
+
+    Rewritten 2026-07-20 against a live token on API 2025-07: the old dialect
+    (`SHOW count GROUP BY landing_page`, `TableResponse` fragment, `rowData`)
+    no longer exists. Current schema: measure is `sessions`, column is
+    `landing_page_path`, the response object exposes `parseErrors` (list of
+    strings) + `tableData { columns { name } rows }`, and `rows` is a JSON list
+    of dicts with string-typed numbers. A WHERE filter keeps the result to the
+    funnel's own pages, both because grouped results cap at 1000 rows (low-
+    traffic funnel pages fall off the end on a busy store) and because the
+    funnel's "Page visits" should not include unrelated storefront traffic.
+    Returns ({path: count}, None) or (None, error)."""
     if not sh_ready():
         return None, "Shopify not connected"
+    inserts = load_json("inserts.json", default_inserts())
+    hints = set()
+    for arr in (inserts.get("inserts") or {}).values():
+        for ins in arr:
+            p = (ins.get("path") or "").strip("/")
+            if p:
+                hints.add(p)
+    hints.update(["trek-z-offer", "trek-z-welcome"])
+    where = " OR ".join("landing_page_path CONTAINS '%s'" % h for h in sorted(hints))
     try:
-        q = ('{ shopifyqlQuery(query: "FROM sessions SHOW count GROUP BY landing_page '
-             'SINCE -28d UNTIL today") { __typename '
-             '... on TableResponse { tableData { rowData columns { name } } } } }')
+        q = ('{ shopifyqlQuery(query: "FROM sessions SHOW sessions '
+             'GROUP BY landing_page_path WHERE %s SINCE -28d UNTIL today") '
+             '{ parseErrors tableData { columns { name } rows } } }' % where)
         r = shopify_graphql(q)
+        if r.get("errors"):
+            return None, str(r["errors"])[:200]
         node = (r.get("data", {}) or {}).get("shopifyqlQuery", {}) or {}
-        table = node.get("tableData", {}) or {}
-        rows = table.get("rowData", []) or []
+        pe = node.get("parseErrors") or []
+        if pe:
+            return None, "; ".join(str(p) for p in pe)[:200]
+        rows = (node.get("tableData") or {}).get("rows") or []
         out = {}
         for row in rows:
-            if len(row) >= 2:
-                out[str(row[0])] = int(float(row[1]))
+            path = str(row.get("landing_page_path", ""))
+            try:
+                n = int(float(row.get("sessions", 0)))
+            except (TypeError, ValueError):
+                continue
+            out[path] = out.get(path, 0) + n
         return out, None
     except Exception as e:
         return None, str(e)
 
 
 def fetch_coupon_redemptions(code):
-    """Confirmed offer take-up = orders using the discount code (last 28d)."""
+    """Confirmed offer take-up = orders using the discount code (last 28d).
+
+    The order-search date filter must be an ABSOLUTE date: the old relative
+    form `created_at:>-28d` is silently invalid and matches nothing (verified
+    live 2026-07-20, it returned 0 while the absolute form found real orders)."""
     if not sh_ready() or not code:
         return None, "no discount code / Shopify"
     try:
-        q = ('{ orders(first: 100, query: "discount_code:%s created_at:>-28d") '
-             '{ edges { node { id } } } }' % code)
+        since = (datetime.now(timezone.utc) - timedelta(days=28)).strftime("%Y-%m-%d")
+        q = ('{ orders(first: 100, query: "discount_code:%s created_at:>%s") '
+             '{ edges { node { id } } } }' % (code, since))
         r = shopify_graphql(q)
         edges = (((r.get("data", {}) or {}).get("orders", {}) or {}).get("edges", []) or [])
         return len(edges), None
@@ -549,7 +581,9 @@ def build_data(product=None, content=None):
 
     # Attribute scans/visits by insert (page path). Content filter narrows to one.
     def scans_for_path(path):
-        if not sessions:
+        # None = source unavailable; {} = source fine, zero traffic. Only the
+        # former should render as "no data", the latter is an honest 0.
+        if sessions is None:
             return None
         total = 0
         for k, v in sessions.items():
@@ -579,15 +613,15 @@ def build_data(product=None, content=None):
         scans = selected["scans"]
         optins = selected["optins"]
         # page visits estimated proportional to this variant's scans
-        raw_visits = sum(v for k, v in (sessions or {}).items()) if sessions else None
+        raw_visits = sum(v for k, v in sessions.items()) if sessions is not None else None
         visits = None
         if raw_visits and total_scans and scans:
             visits = round(raw_visits * scans / total_scans)
         scan_rate_hidden = True
     else:
-        scans = total_scans if sessions else None
+        scans = total_scans if sessions is not None else None
         optins = sum((m["optins"] or 0) for m in insert_metrics) if kl_ready() else None
-        visits = sum(v for k, v in (sessions or {}).items()) if sessions else None
+        visits = sum(v for k, v in sessions.items()) if sessions is not None else None
         scan_rate_hidden = False
 
     offer_clicks = redemptions  # coupon-page proxy / confirmed redemptions
